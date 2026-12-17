@@ -5,6 +5,12 @@
     html_logo_url = "https://raw.githubusercontent.com/RustCrypto/meta/master/logo.svg",
     html_favicon_url = "https://raw.githubusercontent.com/RustCrypto/meta/master/logo.svg"
 )]
+// The asm backend calls BoringSSL's assembly from one module, which allows it.
+#![cfg_attr(not(p384_asm), forbid(unsafe_code))]
+#![cfg_attr(p384_asm, deny(unsafe_code))]
+#![warn(missing_docs, rust_2018_idioms, unused_qualifications)]
+#![doc = include_str!("../README.md")]
+
 //! ## Backends
 //!
 //! This crate has support for two different field arithmetic backends which can be selected using

@@ -47,7 +47,8 @@ primefield::monty_field_element! {
     doc: "Element in the finite field modulo `p = 2^{384} − 2^{128} − 2^{96} + 2^{32} − 1`."
 }
 
-#[cfg(not(p384_backend = "fiat"))]
+// The asm backend falls back to this on targets without the vendored assembly.
+#[cfg(not(any(p384_backend = "fiat", p384_asm)))]
 primefield::monty_field_arithmetic! {
     name: FieldElement,
     params: FieldParams,
@@ -73,6 +74,10 @@ primefield::fiat_monty_field_arithmetic! {
     msat: fiat_p384_msat,
     selectnz: fiat_p384_selectznz
 }
+
+#[cfg(p384_asm)]
+#[allow(unsafe_code)]
+mod asm;
 
 impl BatchInvert for FieldElement {}
 
