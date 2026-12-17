@@ -9,6 +9,14 @@ use crate::PrimeCurveWithBasepointTable;
 
 /// Scalar multiplication backend.
 pub trait MulBackend<C: PrimeCurveParams> {
+    /// Multiplication of an arbitrary point.
+    ///
+    /// This is overridable to make it possible to plug in curve-specific code.
+    #[inline]
+    fn mul(point: &ProjectivePoint<C>, k: &Scalar<C>) -> ProjectivePoint<C> {
+        point.mul_generic(k)
+    }
+
     /// Multiplication by the generator.
     ///
     /// This is overridable to make it possible to plug in a basepoint table.

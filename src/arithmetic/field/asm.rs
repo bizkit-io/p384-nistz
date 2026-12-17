@@ -33,14 +33,20 @@ cpufeatures::new!(bmi2_adx, "bmi2", "adx");
 
 /// The `_nohw` functions, also on CPUs with BMI2 and ADX. For tests and benchmarks only.
 #[cfg(all(target_arch = "x86_64", feature = "std"))]
-fn force_nohw() -> bool {
+pub(crate) fn force_nohw() -> bool {
     static FORCE_NOHW: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *FORCE_NOHW.get_or_init(|| std::env::var_os("P384_ASM_FORCE_NOHW").is_some())
 }
 
 #[cfg(all(target_arch = "x86_64", not(feature = "std")))]
-fn force_nohw() -> bool {
+pub(crate) fn force_nohw() -> bool {
     false
+}
+
+/// Whether to call the `_adx` functions instead of the `_nohw` ones.
+#[cfg(target_arch = "x86_64")]
+pub(crate) fn use_adx() -> bool {
+    bmi2_adx::get() && !force_nohw()
 }
 
 fn mul_mont(a: &Limbs, b: &Limbs) -> Limbs {
@@ -48,7 +54,7 @@ fn mul_mont(a: &Limbs, b: &Limbs) -> Limbs {
     // SAFETY: each function reads two arrays of six limbs and writes six limbs to `res`.
     unsafe {
         #[cfg(target_arch = "x86_64")]
-        if bmi2_adx::get() && !force_nohw() {
+        if use_adx() {
             p384_asm_ecp_nistz384_mul_mont_adx(res.as_mut_ptr(), a.as_ptr(), b.as_ptr());
         } else {
             p384_asm_ecp_nistz384_mul_mont_nohw(res.as_mut_ptr(), a.as_ptr(), b.as_ptr());
@@ -64,7 +70,7 @@ fn sqr_mont(a: &Limbs) -> Limbs {
     // SAFETY: each function reads six limbs and writes six limbs to `res`.
     unsafe {
         #[cfg(target_arch = "x86_64")]
-        if bmi2_adx::get() && !force_nohw() {
+        if use_adx() {
             p384_asm_ecp_nistz384_sqr_mont_adx(res.as_mut_ptr(), a.as_ptr());
         } else {
             p384_asm_ecp_nistz384_sqr_mont_nohw(res.as_mut_ptr(), a.as_ptr());
@@ -73,6 +79,18 @@ fn sqr_mont(a: &Limbs) -> Limbs {
         p384_asm_ecp_nistz384_sqr_mont(res.as_mut_ptr(), a.as_ptr());
     }
     res
+}
+
+impl FieldElement {
+    /// The limbs in Montgomery form, as BoringSSL's point functions take them.
+    pub(crate) const fn to_montgomery_limbs(self) -> Limbs {
+        self.0.to_montgomery_words()
+    }
+
+    /// The inverse of [`FieldElement::to_montgomery_limbs`]. The limbs must be fully reduced.
+    pub(crate) const fn from_montgomery_limbs(limbs: Limbs) -> Self {
+        Self(MontyFieldElement::from_montgomery_words(limbs))
+    }
 }
 
 /// The same methods as `primefield::monty_field_arithmetic!`, except that `multiply` and `square`

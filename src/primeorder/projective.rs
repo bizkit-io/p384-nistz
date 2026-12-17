@@ -131,9 +131,40 @@ where
     #[inline]
     #[must_use]
     pub fn mul(&self, k: &Scalar<C>) -> Self {
+        C::Backend::mul(self, k)
+    }
+
+    /// Returns `[k] self` computed with the generic constant-time windowed algorithm.
+    ///
+    /// This is the default of [`MulBackend::mul`], for backends that override it only on some
+    /// targets.
+    #[must_use]
+    pub fn mul_generic(&self, k: &Scalar<C>) -> Self {
         let table = LookupTable::new(*self);
         let digits = Radix16Decomposition::new(k);
         lincomb::<C>(&[table], &[digits])
+    }
+
+    /// Creates a point from projective coordinates without checking that it is on the curve.
+    ///
+    /// Only for curve crates that compute points with their own arithmetic.
+    #[doc(hidden)]
+    pub const fn from_projective_unchecked(
+        x: C::FieldElement,
+        y: C::FieldElement,
+        z: C::FieldElement,
+    ) -> Self {
+        Self { x, y, z }
+    }
+
+    /// Returns the projective coordinates `(x, y, z)`.
+    ///
+    /// Only for curve crates that compute points with their own arithmetic.
+    #[doc(hidden)]
+    pub const fn projective_coordinates(
+        &self,
+    ) -> (&C::FieldElement, &C::FieldElement, &C::FieldElement) {
+        (&self.x, &self.y, &self.z)
     }
 
     /// Returns `[k] self` computed in variable time.

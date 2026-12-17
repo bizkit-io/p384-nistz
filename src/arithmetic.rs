@@ -9,7 +9,10 @@ pub(crate) mod scalar;
 
 #[cfg(feature = "hash2curve")]
 mod hash2curve;
-#[cfg(feature = "precomputed-tables")]
+#[cfg(p384_asm)]
+#[allow(unsafe_code)]
+mod nistz;
+#[cfg(all(feature = "precomputed-tables", not(p384_asm)))]
 mod tables;
 
 use self::{field::FieldElement, scalar::Scalar};
@@ -43,11 +46,14 @@ impl PrimeCurveArithmetic for NistP384 {
 impl PrimeCurveParams for NistP384 {
     type PointArithmetic = point_arithmetic::EquationAIsMinusThree;
 
-    #[cfg(not(feature = "precomputed-tables"))]
+    #[cfg(all(not(feature = "precomputed-tables"), not(p384_asm)))]
     type Backend = primeorder::mul_backend::VariableOnly;
     // TODO(tarcieri): use `primeorder::mul_backend::PrecomputedTables` when MSRV 1.90
-    #[cfg(feature = "precomputed-tables")]
+    #[cfg(all(feature = "precomputed-tables", not(p384_asm)))]
     type Backend = tables::backend::PrecomputedTables;
+    // BoringSSL's base point table is part of its nistz code, so it doesn't need the feature.
+    #[cfg(p384_asm)]
+    type Backend = nistz::Backend;
 
     /// a = -3 (0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000fffffffc)
     const EQUATION_A: FieldElement = FieldElement::from_u64(3).neg();

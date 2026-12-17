@@ -78,6 +78,8 @@ primefield::fiat_monty_field_arithmetic! {
 #[cfg(p384_asm)]
 #[allow(unsafe_code)]
 mod asm;
+#[cfg(all(p384_asm, target_arch = "x86_64"))]
+pub(crate) use asm::{force_nohw, use_adx};
 
 impl BatchInvert for FieldElement {}
 
