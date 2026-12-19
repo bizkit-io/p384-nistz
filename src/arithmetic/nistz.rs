@@ -5,6 +5,9 @@
 //! [`FieldElement`], so converting from and to `primeorder`'s homogeneous projective points only
 //! takes a few field multiplications.
 
+#[cfg(feature = "alloc")]
+extern crate alloc;
+
 #[path = "nistz_table.rs"]
 mod table;
 
@@ -15,6 +18,9 @@ use elliptic_curve::{
     subtle::{Choice, ConditionallySelectable, ConstantTimeEq},
 };
 use primeorder::MulBackend;
+
+#[cfg(feature = "alloc")]
+use alloc::vec::Vec;
 
 type Limbs = [u64; 6];
 
@@ -401,6 +407,119 @@ fn mul_base(scalar: &Scalar) -> JacobianPoint {
     p
 }
 
+/// The window width of the digits of [`lincomb_vartime`].
+#[cfg(feature = "alloc")]
+const WNAF_WINDOW_SIZE: usize = 5;
+
+/// A digit can sit at any bit of the 384-bit scalar, and its carry can add one more digit up to a
+/// window above it.
+#[cfg(feature = "alloc")]
+const WNAF_LENGTH: usize = 384 + WNAF_WINDOW_SIZE;
+
+/// The width-5 non-adjacent form of `scalar`, least significant digit first: odd digits in
+/// `-15..=15`, each followed by at least four zeros.
+#[cfg(feature = "alloc")]
+fn wnaf(scalar: &Scalar) -> [i8; WNAF_LENGTH] {
+    const WIDTH: i8 = 1 << WNAF_WINDOW_SIZE;
+    const MASK: u64 = (1 << WNAF_WINDOW_SIZE) - 1;
+
+    let bytes = scalar_bytes(scalar);
+    // The seventh limb stays zero, for the windows above bit 384 that carries reach.
+    let mut limbs = [0u64; 7];
+    for (limb, chunk) in limbs.iter_mut().zip(bytes[..48].chunks_exact(8)) {
+        *limb = u64::from_le_bytes(chunk.try_into().expect("chunks of eight bytes"));
+    }
+
+    let mut digits = [0i8; WNAF_LENGTH];
+    let mut carry = 0;
+    let mut position = 0;
+    while position < WNAF_LENGTH {
+        let (limb, bit) = (position / 64, position % 64);
+        let mut bits = limbs[limb] >> bit;
+        if bit > 64 - WNAF_WINDOW_SIZE && limb + 1 < limbs.len() {
+            bits |= limbs[limb + 1] << (64 - bit);
+        }
+        let window = carry + (bits & MASK);
+        if window & 1 == 0 {
+            position += 1;
+            continue;
+        }
+        #[allow(
+            clippy::cast_possible_truncation,
+            clippy::cast_possible_wrap,
+            reason = "the window is below 32"
+        )]
+        let window = window as i8;
+        if window < WIDTH / 2 {
+            carry = 0;
+            digits[position] = window;
+        } else {
+            carry = 1;
+            digits[position] = window - WIDTH;
+        }
+        position += WNAF_WINDOW_SIZE;
+    }
+    digits
+}
+
+/// `(2i + 1) * point` for `i` in `0..8`, the multiples that the digits of [`wnaf`] select.
+#[cfg(feature = "alloc")]
+fn odd_multiples(point: &JacobianPoint) -> [JacobianPoint; 8] {
+    let mut multiples = [*point; 8];
+    let mut double = JacobianPoint::default();
+    let m = multiples.as_mut_ptr();
+    // SAFETY: every index is below 8, so all pointers are within `multiples`.
+    unsafe {
+        point_double(&raw mut double, m);
+        for i in 1..8 {
+            point_add(m.add(i), m.add(i - 1), &raw const double);
+        }
+    }
+    multiples
+}
+
+/// `x1 * k1 + ... + xn * kn` in variable time, with interleaved width-5 wNAF digits, so all
+/// points share the doublings.
+///
+/// It uses the full `point_add`, which is correct for every pair of inputs. The mixed addition
+/// would be faster, but it fails when the sum so far equals the table point, and the inputs come
+/// from the caller.
+#[cfg(feature = "alloc")]
+fn lincomb_vartime(points_and_scalars: &[(ProjectivePoint, Scalar)]) -> JacobianPoint {
+    let tables: Vec<_> = points_and_scalars
+        .iter()
+        .map(|(point, _)| odd_multiples(&to_jacobian(point)))
+        .collect();
+    let digits: Vec<_> = points_and_scalars
+        .iter()
+        .map(|(_, scalar)| wnaf(scalar))
+        .collect();
+
+    let mut sum = JacobianPoint::default();
+    let sum_ptr = &raw mut sum;
+    let mut sum_is_infinity = true;
+    for position in (0..WNAF_LENGTH).rev() {
+        if !sum_is_infinity {
+            // SAFETY: `sum_ptr` points to `sum`.
+            unsafe { point_double(sum_ptr, sum_ptr) };
+        }
+        for (table, digits) in tables.iter().zip(&digits) {
+            let digit = digits[position];
+            if digit == 0 {
+                continue;
+            }
+            let mut term = table[usize::from(digit.unsigned_abs() / 2)];
+            if digit < 0 {
+                term.y = neg(&term.y);
+            }
+            // SAFETY: `sum_ptr` points to `sum` and `term` is a local point.
+            unsafe { point_add(sum_ptr, sum_ptr, &raw const term) };
+            sum_is_infinity = false;
+        }
+    }
+    sum
+}
+
 /// `(X : Y : Z)` with x = X/Z and y = Y/Z, to Jacobian `(X·Z, Y·Z², Z)` with x = X/Z² and
 /// y = Y/Z³. The identity `(0 : 1 : 0)` becomes `(0, 0, 0)`, BoringSSL's infinity.
 fn to_jacobian(point: &ProjectivePoint) -> JacobianPoint {
@@ -426,8 +545,8 @@ fn from_jacobian(point: &JacobianPoint) -> ProjectivePoint {
     )
 }
 
-/// Multiplication with BoringSSL's nistz code. Linear combinations keep `primeorder`'s generic
-/// code.
+/// Multiplication with BoringSSL's nistz code. Constant-time linear combinations keep
+/// `primeorder`'s generic code.
 #[derive(Clone, Copy, Debug)]
 pub struct Backend;
 
@@ -447,6 +566,12 @@ impl MulBackend<NistP384> for Backend {
     fn mul_by_generator_vartime(k: &Scalar) -> ProjectivePoint {
         from_jacobian(&mul_base(k))
     }
+
+    #[cfg(feature = "alloc")]
+    #[inline]
+    fn lincomb_vartime(points_and_scalars: &[(ProjectivePoint, Scalar)]) -> ProjectivePoint {
+        from_jacobian(&lincomb_vartime(points_and_scalars))
+    }
 }
 
 #[cfg(test)]
@@ -458,7 +583,7 @@ mod tests {
         table::PRECOMPUTED,
     };
     use crate::{FieldBytes, ProjectivePoint, Scalar};
-    use alloc::vec::Vec;
+    use alloc::{vec, vec::Vec};
     use elliptic_curve::{
         ff::{Field, PrimeField},
         group::Group,
@@ -657,6 +782,54 @@ mod tests {
                 ProjectivePoint::IDENTITY * scalar,
                 ProjectivePoint::IDENTITY,
                 "scalar {i}"
+            );
+        }
+    }
+
+    /// Sums that cancel out, repeated points, the identity and zero scalars, so `point_add` meets
+    /// equal points, opposite points and infinity, plus a batch of the server's size.
+    #[test]
+    fn lincomb_vartime_matches_the_generic_code() {
+        use elliptic_curve::ops::LinearCombination;
+
+        let scalars = edge_scalars();
+        let point = |i: usize| ProjectivePoint::GENERATOR.mul_generic(&scalars[i + 100]);
+        let p = point(0);
+        let mut cases: Vec<Vec<(ProjectivePoint, Scalar)>> = vec![
+            vec![],
+            vec![(ProjectivePoint::IDENTITY, scalars[150])],
+            vec![(p, Scalar::ZERO)],
+            vec![(p, scalars[150]), (p, -scalars[150])],
+            vec![(p, scalars[150]), (-p, scalars[150])],
+            vec![(p, scalars[151]), (p, scalars[151])],
+            vec![
+                (p, Scalar::ONE),
+                (p.double(), Scalar::ONE),
+                (-p, Scalar::from(3u64)),
+            ],
+            vec![
+                (ProjectivePoint::GENERATOR, -Scalar::ONE),
+                (ProjectivePoint::IDENTITY, Scalar::ONE),
+            ],
+        ];
+        for scalar in &scalars {
+            cases.push(vec![(p, *scalar)]);
+            cases.push(vec![(p, *scalar), (ProjectivePoint::GENERATOR, -*scalar)]);
+        }
+        cases.push(
+            (0..25)
+                .map(|i| (point(i), scalars[i * 7 % scalars.len()]))
+                .collect(),
+        );
+
+        for (i, case) in cases.iter().enumerate() {
+            let expected = ProjectivePoint::lincomb_vartime_generic(case);
+            let result = super::from_jacobian(&super::lincomb_vartime(case));
+            assert_eq!(result.to_affine(), expected.to_affine(), "case {i}");
+            assert_eq!(
+                ProjectivePoint::lincomb_vartime(case.as_slice()).to_affine(),
+                expected.to_affine(),
+                "case {i} through LinearCombination"
             );
         }
     }

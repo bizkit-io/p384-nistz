@@ -145,6 +145,25 @@ where
         lincomb::<C>(&[table], &[digits])
     }
 
+    /// Returns `x1 * k1 + ... + xn * kn` computed with the generic variable-time wNAF algorithm.
+    ///
+    /// This is the default of [`MulBackend::lincomb_vartime`], for backends that override it only
+    /// on some targets.
+    #[cfg(feature = "alloc")]
+    #[must_use]
+    pub fn lincomb_vartime_generic(points_and_scalars: &[(Self, Scalar<C>)]) -> Self {
+        let bases: Vec<_> = points_and_scalars
+            .iter()
+            .map(|(point, _)| WnafBase::<C>::new(point))
+            .collect();
+        let scalars: Vec<_> = points_and_scalars
+            .iter()
+            .map(|(_, scalar)| WnafScalar::<C>::new(scalar))
+            .collect();
+
+        WnafBase::multiscalar_mul(bases.iter().zip(scalars.iter()))
+    }
+
     /// Creates a point from projective coordinates without checking that it is on the curve.
     ///
     /// Only for curve crates that compute points with their own arithmetic.
@@ -528,16 +547,7 @@ where
 
     #[cfg(feature = "alloc")]
     fn lincomb_vartime(points_and_scalars: &[(Self, Scalar<C>)]) -> Self {
-        let bases: Vec<_> = points_and_scalars
-            .iter()
-            .map(|(point, _)| WnafBase::<C>::new(point))
-            .collect();
-        let scalars: Vec<_> = points_and_scalars
-            .iter()
-            .map(|(_, scalar)| WnafScalar::<C>::new(scalar))
-            .collect();
-
-        WnafBase::multiscalar_mul(bases.iter().zip(scalars.iter()))
+        C::Backend::lincomb_vartime(points_and_scalars)
     }
 }
 

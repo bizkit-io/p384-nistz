@@ -17,6 +17,17 @@ pub trait MulBackend<C: PrimeCurveParams> {
         point.mul_generic(k)
     }
 
+    /// Variable-time linear combination of arbitrary points.
+    ///
+    /// This is overridable to make it possible to plug in curve-specific code.
+    #[cfg(feature = "alloc")]
+    #[inline]
+    fn lincomb_vartime(
+        points_and_scalars: &[(ProjectivePoint<C>, Scalar<C>)],
+    ) -> ProjectivePoint<C> {
+        ProjectivePoint::lincomb_vartime_generic(points_and_scalars)
+    }
+
     /// Multiplication by the generator.
     ///
     /// This is overridable to make it possible to plug in a basepoint table.
