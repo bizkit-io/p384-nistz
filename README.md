@@ -3,6 +3,8 @@
 ![Apache2/MIT licensed][license-image]
 ![Rust Version][rustc-image]
 
+THIS IS EXPERIMENTAL! USE IT AT YOUR OWN RISK! CREATED WITH CLAUDE!
+
 The [RustCrypto] `p384` crate with BoringSSL's nistz P-384 assembly for field arithmetic and
 scalar multiplication. It supports ECDH, ECDSA signing/verification, and general purpose curve
 arithmetic implemented in terms of traits from the [`elliptic-curve`] crate, with the same API as
