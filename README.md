@@ -52,13 +52,13 @@ features and backend:
 | Point addition | 0.90 | 0.62 | 1.5× | 0.64 |
 | Point doubling | 0.73 | 0.53 | 1.4× | 0.55 |
 
-Square roots, used by point decompression and hash to curve, are an addition chain on the
-assembly field multiplication. Conversion to affine coordinates and scalar inversion take the same
-time in both crates. They are dominated by field and scalar inversion, which stay upstream's
-safegcd code: BoringSSL has no inversion assembly, and a Fermat inversion on the assembly
-multiplication would need about 400 multiplications, roughly 6.7 µs against safegcd's 4.5 µs. ECDSA verification computes `u1·G + u2·Q`
-like BoringSSL: `u1·G` in variable time from the precomputed table, and `u2·Q` with the
-constant-time windowed multiplication.
+Square roots, used by point decompression and hash to curve, are an addition chain on the assembly
+field multiplication. Conversion to affine coordinates and scalar inversion take the same time in
+both crates. They are dominated by field and scalar inversion, which stay upstream's safegcd code:
+BoringSSL has no inversion assembly, and a Fermat inversion on the assembly multiplication would
+need about 400 multiplications, roughly 6.7 µs against safegcd's 4.5 µs. ECDSA verification computes
+`u1·G + u2·Q` like BoringSSL: `u1·G` in variable time from the precomputed table, and `u2·Q` with
+the constant-time windowed multiplication.
 
 Measured with `benches/upstream.rs` on an Intel Core i7-1365U, pinned to one performance core
 with the powersave governor, with Rust 1.100.1. Both crates used `elliptic-curve` 0.14.3 and
