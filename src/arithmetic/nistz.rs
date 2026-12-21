@@ -407,6 +407,56 @@ fn mul_base(scalar: &Scalar) -> JacobianPoint {
     p
 }
 
+/// The generator part of `ecp_nistz384_points_mul_public`: [`mul_base`] in variable time, for
+/// public scalars only. It reads the table entry of each window directly and skips zero windows.
+fn mul_base_vartime(scalar: &Scalar) -> JacobianPoint {
+    const WINDOW_SIZE: usize = 6;
+    const MASK: u64 = (1 << (WINDOW_SIZE + 1)) - 1;
+    let rows = &table::PRECOMPUTED.0;
+
+    let bytes = scalar_bytes(scalar);
+    let wvalue = booth_recode_w6((u64::from(bytes[0]) << 1) & MASK);
+    let mut p = match table_entry(&rows[0], wvalue) {
+        Some(t) => JacobianPoint {
+            x: t.x,
+            y: t.y,
+            z: FieldElement::ONE.to_montgomery_limbs(),
+        },
+        None => JacobianPoint::default(),
+    };
+    let p_ptr = &raw mut p;
+
+    let mut index = WINDOW_SIZE;
+    for row in &rows[1..] {
+        let wvalue = booth_recode_w6(window(&bytes, index, MASK));
+        index += WINDOW_SIZE;
+        let Some(t) = table_entry(row, wvalue) else {
+            continue;
+        };
+        // As in `mul_base`, `p` sums smaller multiples of the generator than `t` holds, so the two
+        // are never the same point other than infinity.
+        // SAFETY: `p_ptr` points to `p` and `t` is a local point.
+        unsafe { point_add_affine(p_ptr, p_ptr, &raw const t) };
+    }
+
+    p
+}
+
+/// The signed table entry for the recoded window `wvalue`, or `None` for a zero digit.
+fn table_entry(row: &[[u64; 12]; 32], wvalue: u64) -> Option<AffinePoint> {
+    let digit = usize::try_from(wvalue >> 1).expect("a recoded digit is at most 32");
+    let entry = &row[digit.checked_sub(1)?];
+    let (x, y) = entry.split_at(6);
+    let mut point = AffinePoint {
+        x: x.try_into().expect("six limbs"),
+        y: y.try_into().expect("six limbs"),
+    };
+    if wvalue & 1 == 1 {
+        point.y = neg(&point.y);
+    }
+    Some(point)
+}
+
 /// The window width of the digits of [`lincomb_vartime`].
 #[cfg(feature = "alloc")]
 const WNAF_WINDOW_SIZE: usize = 5;
@@ -561,10 +611,25 @@ impl MulBackend<NistP384> for Backend {
         from_jacobian(&mul_base(k))
     }
 
-    /// The nistz code has no variable-time version, so this uses the constant-time one.
     #[inline]
     fn mul_by_generator_vartime(k: &Scalar) -> ProjectivePoint {
-        from_jacobian(&mul_base(k))
+        from_jacobian(&mul_base_vartime(k))
+    }
+
+    /// `ecp_nistz384_points_mul_public`, which ECDSA verification uses.
+    #[inline]
+    fn mul_by_generator_and_mul_add_vartime(
+        a: &Scalar,
+        b_scalar: &Scalar,
+        b_point: &ProjectivePoint,
+    ) -> ProjectivePoint {
+        let mut sum = mul_base_vartime(a);
+        let b_term = windowed_mul(&to_jacobian(b_point), b_scalar);
+        let sum_ptr = &raw mut sum;
+        // `point_add` is correct for equal points and infinity, so `a * G` may be `±b * P`.
+        // SAFETY: `sum_ptr` points to `sum` and `b_term` is a local point.
+        unsafe { point_add(sum_ptr, sum_ptr, &raw const b_term) };
+        from_jacobian(&sum)
     }
 
     #[cfg(feature = "alloc")]
@@ -782,6 +847,47 @@ mod tests {
                 ProjectivePoint::IDENTITY * scalar,
                 ProjectivePoint::IDENTITY,
                 "scalar {i}"
+            );
+        }
+    }
+
+    /// Terms that are equal, opposite or infinity, so the final `point_add` meets every special
+    /// case, plus pairs of edge scalars.
+    #[test]
+    fn mul_by_generator_vartime_matches_the_generic_code() {
+        use alloc::vec;
+        use elliptic_curve::ops::MulByGeneratorVartime;
+
+        let scalars = edge_scalars();
+        for (i, scalar) in scalars.iter().enumerate() {
+            assert_eq!(
+                ProjectivePoint::mul_by_generator_vartime(scalar),
+                ProjectivePoint::GENERATOR.mul_generic(scalar),
+                "scalar {i}"
+            );
+        }
+
+        let g = ProjectivePoint::GENERATOR;
+        let p = g.mul_generic(&scalars[150]);
+        let a = scalars[151];
+        let mut cases = vec![
+            (Scalar::ZERO, Scalar::ZERO, p),
+            (a, Scalar::ZERO, p),
+            (Scalar::ZERO, a, p),
+            (a, a, ProjectivePoint::IDENTITY),
+            (a, -a, g),
+            (a, a, -g),
+        ];
+        for (i, scalar) in scalars.iter().enumerate() {
+            cases.push((*scalar, scalars[scalars.len() - 1 - i], p));
+            cases.push((*scalar, *scalar, g));
+            cases.push((*scalar, -*scalar, g));
+        }
+        for (i, (a, b, point)) in cases.iter().enumerate() {
+            assert_eq!(
+                ProjectivePoint::mul_by_generator_and_mul_add_vartime(a, b, point),
+                g.mul_generic(a) + point.mul_generic(b),
+                "case {i}"
             );
         }
     }
