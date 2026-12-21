@@ -10,6 +10,7 @@ authors = ["RustCrypto Developers", "Frank Denis <github@pureftpd.org>"]
 # The BoringSSL files in asm/ and src/arithmetic/nistz_table.rs are Apache-2.0 only.
 license = "(Apache-2.0 OR MIT) AND Apache-2.0"
 repository = "https://github.com/bizkit-io/p384-nistz"
+publish = true
 readme = "README.md"
 categories = ["cryptography", "no-std"]
 keywords = ["crypto", "ecc", "nist", "secp384r1"]
