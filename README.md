@@ -42,23 +42,23 @@ features and backend:
 
 | Operation | `p384` 0.14.0 | `p384-nistz` | Speedup | `p384-nistz` without BMI2 and ADX |
 |---|---|---|---|---|
-| Point × scalar | 384 | 93.0 | 4.1× | 100 |
-| `mul_by_generator` | 95.7 | 16.4 | 5.8× | 18.5 |
-| Variable-time linear combination of 25 points | 1787 | 626 | 2.9× | 692 |
-| ECDSA sign | 110 | 33.3 | 3.3× | 33.6 |
-| ECDSA verify | 407 | 308 | 1.3× | 318 |
-| Hash to curve | 78.7 | 53.2 | 1.5× | 51.5 |
-| Point addition | 0.86 | 0.60 | 1.4× | 0.61 |
-| Point doubling | 0.82 | 0.51 | 1.6× | 0.57 |
+| Point × scalar | 377 | 91.1 | 4.1× | 97.2 |
+| `mul_by_generator` | 97.9 | 17.2 | 5.7× | 18.9 |
+| Variable-time linear combination of 25 points | 1895 | 636 | 3.0× | 725 |
+| ECDSA sign | 116 | 34.9 | 3.3× | 33.8 |
+| ECDSA verify | 447 | 118 | 3.8× | 127 |
+| Hash to curve | 80.9 | 52.2 | 1.5× | 56.3 |
+| Point addition | 0.89 | 0.61 | 1.5× | 0.77 |
+| Point doubling | 0.80 | 0.56 | 1.4× | 0.58 |
 
 Field inversion, square root and scalar arithmetic are upstream's code, so conversion to affine
 coordinates, point decompression and scalar inversion take the same time in both crates. ECDSA
-verification computes its two-point linear combination with upstream's generic code, so it only
-gains from the faster field arithmetic.
+verification computes `u1·G + u2·Q` like BoringSSL: `u1·G` in variable time from the precomputed
+table, and `u2·Q` with the constant-time windowed multiplication.
 
 Measured with `benches/upstream.rs` on an Intel Core i7-1365U, pinned to one performance core
 with the powersave governor, with Rust 1.100.1. Both crates used `elliptic-curve` 0.14.3 and
-`crypto-bigint` 0.7.12. The numbers are the mean of two runs, which differed by up to about 12%.
+`crypto-bigint` 0.7.12. The numbers are the mean of two runs, which differed by up to about 10%.
 The last column forces the code for CPUs without BMI2 and ADX with `P384_ASM_FORCE_NOHW=1`, from a
 single run. To run the comparison:
 
