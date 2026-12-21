@@ -24,7 +24,7 @@ The library is named `p384`, so code written for `p384` works unchanged:
 
 ```toml
 [dependencies]
-p384 = { package = "p384-nistz", git = "https://github.com/bizkit-io/p384-nistz" }
+p384 = { package = "p384-nistz", version = "0.14" }
 ```
 
 ## Backends
