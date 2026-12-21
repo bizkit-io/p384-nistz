@@ -170,4 +170,45 @@ impl FieldElement {
     pub const fn const_invert(&self) -> Self {
         Self(self.0.const_invert())
     }
+
+    /// `self^(2^n)`.
+    fn square_times(&self, n: usize) -> Self {
+        let mut result = *self;
+        for _ in 0..n {
+            result = result.square();
+        }
+        result
+    }
+
+    /// `self^((p - 3) / 4)`, the `c1` of RFC 9380's `sqrt_ratio_3mod4`, with an addition chain of
+    /// 383 squarings and 13 multiplications in place of crypto-bigint's exponentiation.
+    ///
+    /// From the top bit down, the exponent is 255 ones, a zero, 32 ones, 64 zeros and 30 ones.
+    /// `x_k` is `self^(2^k - 1)`, the power with k ones.
+    pub(crate) fn pow_p_minus_3_over_4(&self) -> Self {
+        let x1 = *self;
+        let x2 = x1.square().multiply(&x1);
+        let x3 = x2.square().multiply(&x1);
+        let x6 = x3.square_times(3).multiply(&x3);
+        let x12 = x6.square_times(6).multiply(&x6);
+        let x15 = x12.square_times(3).multiply(&x3);
+        let x30 = x15.square_times(15).multiply(&x15);
+        let x32 = x30.square_times(2).multiply(&x2);
+        let x60 = x30.square_times(30).multiply(&x30);
+        let x120 = x60.square_times(60).multiply(&x60);
+        let x240 = x120.square_times(120).multiply(&x120);
+        let x255 = x240.square_times(15).multiply(&x15);
+        // The zero and the 32 ones, then the 64 zeros and the 30 ones.
+        let top = x255.square_times(1 + 32).multiply(&x32);
+        top.square_times(64 + 30).multiply(&x30)
+    }
+
+    /// The square root as `self^((p + 1) / 4) = self * self^((p - 3) / 4)`, which works because
+    /// p = 3 mod 4. Constant time, like [`Self::pow_p_minus_3_over_4`].
+    pub(crate) fn sqrt_with_addition_chain(&self) -> primefield::subtle::CtOption<Self> {
+        use primefield::subtle::{ConstantTimeEq, CtOption};
+
+        let root = self.multiply(&self.pow_p_minus_3_over_4());
+        CtOption::new(root, root.square().ct_eq(self))
+    }
 }

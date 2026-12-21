@@ -61,6 +61,12 @@ impl OsswuMap for FieldElement {
         ),
         z: FieldElement::from_u64(12).neg(),
     };
+
+    #[cfg(p384_asm)]
+    #[inline]
+    fn pow_c1(&self) -> Self {
+        self.pow_p_minus_3_over_4()
+    }
 }
 
 impl MapToCurve for NistP384 {

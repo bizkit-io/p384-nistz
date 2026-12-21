@@ -82,4 +82,11 @@ impl PrimeCurveParams for NistP384 {
             "3617de4a96262c6f5d9e98bf9292dc29f8f41dbd289a147ce9da3113b5f0b8c00a60b1ce1d7e819d7a431d7c90ea0e5f",
         ),
     );
+
+    // crypto-bigint's square root doesn't use the assembly.
+    #[cfg(p384_asm)]
+    #[inline]
+    fn field_sqrt(x: &FieldElement) -> elliptic_curve::subtle::CtOption<FieldElement> {
+        x.sqrt_with_addition_chain()
+    }
 }
