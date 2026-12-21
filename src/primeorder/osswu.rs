@@ -8,7 +8,7 @@ use elliptic_curve::{
     subtle::{Choice, ConditionallySelectable, ConstantTimeEq},
 };
 
-use crate::{AffinePoint, PrimeCurveParams};
+use crate::primeorder::{AffinePoint, PrimeCurveParams};
 
 /// [`OsswuMap`] for [`AffinePoint`].
 pub trait AffineOsswuMap<C: PrimeCurveParams + FieldArithmetic<FieldElement: OsswuMap>> {

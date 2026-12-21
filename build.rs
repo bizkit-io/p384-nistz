@@ -1,4 +1,4 @@
-//! Assembles BoringSSL's P-384 field arithmetic for `--cfg p384_backend="asm"`.
+//! Assembles BoringSSL's P-384 code, unless `cfg(p384_backend)` selects another backend.
 
 use std::env;
 use std::fs;
@@ -7,7 +7,8 @@ fn main() {
     println!("cargo:rerun-if-changed=asm");
     println!("cargo:rerun-if-env-changed=CARGO_CFG_P384_BACKEND");
     println!("cargo:rustc-check-cfg=cfg(p384_asm)");
-    if env::var("CARGO_CFG_P384_BACKEND").as_deref() != Ok("asm") {
+    // The assembly is the default. Choosing `bigint` or `fiat` turns it off.
+    if env::var("CARGO_CFG_P384_BACKEND").is_ok_and(|backend| backend != "asm") {
         return;
     }
     let arch = env::var("CARGO_CFG_TARGET_ARCH").expect("cargo sets the target arch");

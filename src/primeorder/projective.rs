@@ -2,7 +2,7 @@
 
 #![allow(clippy::needless_range_loop, clippy::op_ref)]
 
-use crate::{
+use crate::primeorder::{
     AffinePoint, ArraySize, Field, LookupTable, MulBackend, PrimeCurveParams, Radix16Decomposition,
     Radix16Digits, point_arithmetic::PointArithmetic,
 };
@@ -28,7 +28,7 @@ use elliptic_curve::{
 };
 use wnaf::WnafGroup;
 
-use crate::array::Array;
+use crate::primeorder::array::Array;
 #[cfg(feature = "alloc")]
 use alloc::vec::Vec;
 #[cfg(feature = "serde")]

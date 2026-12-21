@@ -1,6 +1,6 @@
 //! Radix-16 signed-digit decomposition for constant-time scalar multiplication.
 
-use crate::PrimeFieldExt;
+use crate::primeorder::PrimeFieldExt;
 use core::ops::{Add, Index};
 use elliptic_curve::{
     FieldBytesSize,

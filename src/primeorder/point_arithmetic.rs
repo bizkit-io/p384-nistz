@@ -5,10 +5,10 @@
 
 use elliptic_curve::{Field, subtle::ConditionallySelectable};
 
-use crate::{AffinePoint, PrimeCurveParams, ProjectivePoint};
+use crate::primeorder::{AffinePoint, PrimeCurveParams, ProjectivePoint};
 
 mod sealed {
-    use crate::{AffinePoint, PrimeCurveParams, ProjectivePoint};
+    use crate::primeorder::{AffinePoint, PrimeCurveParams, ProjectivePoint};
 
     /// Elliptic point arithmetic implementation
     ///

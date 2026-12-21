@@ -9,12 +9,14 @@
 #![cfg_attr(not(p384_asm), forbid(unsafe_code))]
 #![cfg_attr(p384_asm, deny(unsafe_code))]
 #![warn(missing_docs, rust_2018_idioms, unused_qualifications)]
-#![doc = include_str!("../README.md")]
 
 //! ## Backends
 //!
-//! This crate has support for two different field arithmetic backends which can be selected using
-//! `cfg(p384_backend)`, e.g. to select the formally verified `fiat` backend:
+//! On x86_64 and aarch64 Linux, this crate uses BoringSSL's nistz assembly by default for field
+//! arithmetic and scalar multiplication. On other targets it uses the `bigint` backend.
+//!
+//! The upstream field arithmetic backends can be selected instead using `cfg(p384_backend)`, e.g.
+//! to select the formally verified `fiat` backend:
 //!
 //! ```console
 //! $ RUSTFLAGS='--cfg p384_backend="fiat"' cargo test
@@ -28,7 +30,9 @@
 //! ```
 //!
 //! The available backends are:
-//! - `bigint` (default): backend provided by [crypto-bigint], which should provide better
+//! - `asm` (default where supported): BoringSSL's nistz assembly, selected when
+//!   `cfg(p384_backend)` is unset. Setting it explicitly has the same effect.
+//! - `bigint` (default elsewhere): backend provided by [crypto-bigint], which should provide better
 //!   performance as well as smaller code size and fewer dependencies, but isn't formally verified
 //!   and may contain bugs
 //! - `fiat`: formally verified implementation synthesized by [fiat-crypto] which should
@@ -103,6 +107,12 @@
 //! # }
 //! ```
 
+#[cfg(feature = "alloc")]
+#[macro_use]
+extern crate alloc;
+#[cfg(feature = "std")]
+extern crate std;
+
 #[cfg(feature = "ecdh")]
 pub mod ecdh;
 #[cfg(feature = "ecdsa-core")]
@@ -112,6 +122,8 @@ pub mod test_vectors;
 
 #[cfg(feature = "arithmetic")]
 mod arithmetic;
+#[cfg(feature = "arithmetic")]
+pub mod primeorder;
 
 pub use elliptic_curve::{
     self,

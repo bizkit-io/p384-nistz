@@ -1,11 +1,11 @@
 //! Scalar multiplication backends.
 
-use crate::{PrimeCurveParams, ProjectivePoint};
+use crate::primeorder::{PrimeCurveParams, ProjectivePoint};
 use elliptic_curve::Scalar;
 use elliptic_curve::ops::LinearCombination;
 
-#[cfg(feature = "basepoint-table")]
-use crate::PrimeCurveWithBasepointTable;
+#[cfg(feature = "precomputed-tables")]
+use crate::primeorder::PrimeCurveWithBasepointTable;
 
 /// Scalar multiplication backend.
 pub trait MulBackend<C: PrimeCurveParams> {
@@ -67,10 +67,10 @@ impl<C: PrimeCurveParams> MulBackend<C> for VariableOnly {}
 
 /// Backend based on precomputed tables.
 #[derive(Clone, Copy, Debug)]
-#[cfg(feature = "basepoint-table")]
+#[cfg(feature = "precomputed-tables")]
 pub struct PrecomputedTables<const WINDOW_SIZE: usize>;
 
-#[cfg(feature = "basepoint-table")]
+#[cfg(feature = "precomputed-tables")]
 impl<C, const WINDOW_SIZE: usize> MulBackend<C> for PrecomputedTables<WINDOW_SIZE>
 where
     C: PrimeCurveParams + PrimeCurveWithBasepointTable<WINDOW_SIZE>,

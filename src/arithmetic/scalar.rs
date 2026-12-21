@@ -10,15 +10,16 @@
 //! Apache License (Version 2.0), and the BSD 1-Clause License;
 //! users may pick which license to apply.
 
+use crate::primeorder::wnaf;
 use crate::{FieldBytes, NistP384, ORDER_HEX, U384};
 use elliptic_curve::{
     Curve as _,
     bigint::{ArrayEncoding, Limb, cpubits},
+    ff::PrimeField,
     ops::{Reduce, ReduceNonZero},
     scalar::{FromUintUnchecked, IsHigh},
-    subtle::{Choice, ConditionallySelectable, ConstantTimeGreater},
+    subtle::{Choice, ConditionallySelectable, ConstantTimeEq, ConstantTimeGreater, CtOption},
 };
-use primeorder::wnaf;
 
 cpubits! {
     32 => {

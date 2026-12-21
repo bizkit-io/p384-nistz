@@ -12,12 +12,12 @@ extern crate alloc;
 mod table;
 
 use super::field::FieldElement;
+use crate::primeorder::MulBackend;
 use crate::{NistP384, ProjectivePoint, Scalar};
 use elliptic_curve::{
     ff::PrimeField,
     subtle::{Choice, ConditionallySelectable, ConstantTimeEq},
 };
-use primeorder::MulBackend;
 
 #[cfg(feature = "alloc")]
 use alloc::vec::Vec;
@@ -583,7 +583,7 @@ mod tests {
         table::PRECOMPUTED,
     };
     use crate::{FieldBytes, ProjectivePoint, Scalar};
-    use alloc::{vec, vec::Vec};
+    use alloc::vec::Vec;
     use elliptic_curve::{
         ff::{Field, PrimeField},
         group::Group,
@@ -788,8 +788,10 @@ mod tests {
 
     /// Sums that cancel out, repeated points, the identity and zero scalars, so `point_add` meets
     /// equal points, opposite points and infinity, plus a batch of the server's size.
+    #[cfg(feature = "alloc")]
     #[test]
     fn lincomb_vartime_matches_the_generic_code() {
+        use alloc::vec;
         use elliptic_curve::ops::LinearCombination;
 
         let scalars = edge_scalars();

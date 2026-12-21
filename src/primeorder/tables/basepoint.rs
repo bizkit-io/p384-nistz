@@ -3,10 +3,12 @@
 #![allow(clippy::cast_possible_truncation, clippy::needless_range_loop)]
 
 #[cfg(not(any(feature = "critical-section", feature = "std")))]
-compile_error!("`basepoint-table` feature requires either `critical-section` or `std`");
+compile_error!("`precomputed-tables` feature requires either `critical-section` or `std`");
 
 use super::LookupTable;
-use crate::{PrimeCurveParams, ProjectivePoint, Radix16Decomposition, Radix16Digits, Scalar};
+use crate::primeorder::{
+    PrimeCurveParams, ProjectivePoint, Radix16Decomposition, Radix16Digits, Scalar,
+};
 use core::ops::Deref;
 use elliptic_curve::{
     FieldBytesSize, array::typenum::Unsigned, ff::PrimeField, group::Group,

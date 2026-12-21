@@ -17,14 +17,14 @@ mod tables;
 
 use self::{field::FieldElement, scalar::Scalar};
 use crate::NistP384;
+use crate::primeorder::{PrimeCurveParams, point_arithmetic};
 use elliptic_curve::{CurveArithmetic, PrimeCurveArithmetic, hazmat::FieldArithmetic};
-use primeorder::{PrimeCurveParams, point_arithmetic};
 
 /// Elliptic curve point in affine coordinates.
-pub type AffinePoint = primeorder::AffinePoint<NistP384>;
+pub type AffinePoint = crate::primeorder::AffinePoint<NistP384>;
 
 /// Elliptic curve point in projective coordinates.
-pub type ProjectivePoint = primeorder::ProjectivePoint<NistP384>;
+pub type ProjectivePoint = crate::primeorder::ProjectivePoint<NistP384>;
 
 impl CurveArithmetic for NistP384 {
     type AffinePoint = AffinePoint;
@@ -47,8 +47,8 @@ impl PrimeCurveParams for NistP384 {
     type PointArithmetic = point_arithmetic::EquationAIsMinusThree;
 
     #[cfg(all(not(feature = "precomputed-tables"), not(p384_asm)))]
-    type Backend = primeorder::mul_backend::VariableOnly;
-    // TODO(tarcieri): use `primeorder::mul_backend::PrecomputedTables` when MSRV 1.90
+    type Backend = crate::primeorder::mul_backend::VariableOnly;
+    // TODO(tarcieri): use `crate::primeorder::mul_backend::PrecomputedTables` when MSRV 1.90
     #[cfg(all(feature = "precomputed-tables", not(p384_asm)))]
     type Backend = tables::backend::PrecomputedTables;
     // BoringSSL's base point table is part of its nistz code, so it doesn't need the feature.

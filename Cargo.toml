@@ -1,21 +1,24 @@
 [package]
-name = "p384"
+name = "p384-nistz"
 version = "0.14.0"
 description = """
-Pure Rust implementation of the NIST P-384 (a.k.a. secp384r1) elliptic curve
-as defined in SP 800-186 with support for ECDH, ECDSA signing/verification,
-and general purpose curve arithmetic support.
+The RustCrypto p384 crate with BoringSSL's nistz assembly for the NIST P-384
+(a.k.a. secp384r1) elliptic curve, with support for ECDH, ECDSA
+signing/verification, and general purpose curve arithmetic support.
 """
 authors = ["RustCrypto Developers", "Frank Denis <github@pureftpd.org>"]
-license = "Apache-2.0 OR MIT"
-documentation = "https://docs.rs/p384"
-homepage = "https://github.com/RustCrypto/elliptic-curves/tree/master/p384"
-repository = "https://github.com/RustCrypto/elliptic-curves"
+# The BoringSSL files in asm/ and src/arithmetic/nistz_table.rs are Apache-2.0 only.
+license = "(Apache-2.0 OR MIT) AND Apache-2.0"
+repository = "https://github.com/bizkit-io/p384-nistz"
 readme = "README.md"
 categories = ["cryptography", "no-std"]
 keywords = ["crypto", "ecc", "nist", "secp384r1"]
 edition = "2024"
 rust-version = "1.87"
+
+# The library keeps the name of the crate it replaces, so that code using it doesn't change.
+[lib]
+name = "p384"
 
 [dependencies]
 elliptic-curve = { version = "0.14.3", default-features = false, features = ["sec1"] }
@@ -24,15 +27,17 @@ elliptic-curve = { version = "0.14.3", default-features = false, features = ["se
 ecdsa-core = { version = "0.17", package = "ecdsa", optional = true, default-features = false, features = ["der"] }
 hash2curve = { version = "0.14", optional = true }
 hex-literal = { version = "1", optional = true }
+once_cell = { version = "1.21", optional = true, default-features = false }
 primefield = { version = "0.14", optional = true }
-primeorder = { version = "0.14", optional = true }
 serdect = { version = "0.4", optional = true, default-features = false }
 sha2 = { version = "0.11", optional = true, default-features = false }
+wnaf = { version = "0.14", optional = true, default-features = false }
 
 [target.'cfg(p384_backend = "fiat")'.dependencies]
 fiat-crypto = { version = "0.3", default-features = false }
 
-[target.'cfg(all(p384_backend = "asm", target_arch = "x86_64"))'.dependencies]
+# build.rs selects the asm backend, which Cargo can't see here.
+[target.'cfg(target_arch = "x86_64")'.dependencies]
 cpufeatures = "0.3"
 
 [build-dependencies]
@@ -42,31 +47,32 @@ cc = "1"
 criterion = "0.7"
 ecdsa-core = { version = "0.17", package = "ecdsa", default-features = false, features = ["dev"] }
 hex-literal = "1"
-primeorder = { version = "0.14", features = ["dev"] }
 proptest = "1.11"
 
 [features]
 default = ["arithmetic", "ecdsa", "pem", "precomputed-tables", "std"]
-alloc = ["ecdsa-core?/alloc", "elliptic-curve/alloc", "primeorder?/alloc"]
-std = ["alloc", "ecdsa-core?/std", "elliptic-curve/std", "getrandom", "primeorder?/std"]
+alloc = ["ecdsa-core?/alloc", "elliptic-curve/alloc", "serdect?/alloc"]
+std = ["alloc", "ecdsa-core?/std", "elliptic-curve/std", "getrandom", "once_cell?/std"]
 
 arithmetic = [
     "dep:primefield",
-    "dep:primeorder",
+    "dep:wnaf",
     "elliptic-curve/arithmetic",
     "elliptic-curve/digest"
 ]
 digest = ["ecdsa-core/digest"]
 ecdh = ["arithmetic", "elliptic-curve/ecdh"]
 ecdsa = ["arithmetic", "ecdsa-core/algorithm", "sha384"]
-hash2curve = ["arithmetic", "dep:hash2curve", "primeorder/hash2curve"]
+hash2curve = ["arithmetic", "dep:hash2curve"]
 getrandom = ["ecdsa-core?/getrandom", "elliptic-curve/getrandom"]
 group-digest = ["hash2curve", "sha2"]
 oprf = ["group-digest"]
 pem = ["elliptic-curve/pem", "ecdsa-core/pem", "pkcs8"]
 pkcs8 = ["ecdsa-core/pkcs8", "elliptic-curve/pkcs8"]
-precomputed-tables = ["arithmetic", "primeorder/basepoint-table"]
-serde = ["ecdsa-core?/serde", "elliptic-curve/serde", "primeorder?/serde", "serdect"]
+precomputed-tables = ["arithmetic"]
+# The precomputed tables without std, through once_cell.
+critical-section = ["precomputed-tables", "dep:once_cell", "once_cell/critical-section"]
+serde = ["ecdsa-core?/serde", "elliptic-curve/serde", "serdect"]
 sha384 = ["digest", "sha2"]
 test-vectors = ["hex-literal"]
 
@@ -84,7 +90,7 @@ required-features = ["arithmetic"]
 [lints.rust.unexpected_cfgs]
 level = "warn"
 check-cfg = [
-    'cfg(p384_backend, values("bigint", "fiat", "asm"))', # default: "bigint"
+    'cfg(p384_backend, values("bigint", "fiat", "asm"))', # default: "asm" where supported, else "bigint"
     'cfg(cpubits, values("16", "32", "64"))'
 ]
 

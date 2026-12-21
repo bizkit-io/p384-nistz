@@ -1,16 +1,10 @@
-#![no_std]
-#![cfg_attr(docsrs, feature(doc_cfg))]
-#![doc = include_str!("../README.md")]
-#![doc(
-    html_logo_url = "https://raw.githubusercontent.com/RustCrypto/meta/master/logo.svg",
-    html_favicon_url = "https://raw.githubusercontent.com/RustCrypto/meta/master/logo.svg"
-)]
-
-#[cfg(feature = "alloc")]
-#[macro_use]
-extern crate alloc;
-#[cfg(feature = "std")]
-extern crate std;
+//! Generic prime order curve arithmetic, vendored from [`primeorder`] 0.14.0.
+//!
+//! [`MulBackend`] has two more hooks than upstream, `mul` and `lincomb_vartime`, and
+//! [`ProjectivePoint`] has raw coordinate accessors, so that the nistz backend can replace
+//! the generic multiplication.
+//!
+//! [`primeorder`]: https://crates.io/crates/primeorder
 
 pub mod mul_backend;
 #[cfg(feature = "hash2curve")]
@@ -18,12 +12,10 @@ pub mod osswu;
 pub mod point_arithmetic;
 
 mod affine;
-#[cfg(feature = "dev")]
-mod dev;
 mod projective;
 mod tables;
 
-pub use crate::{
+pub use crate::primeorder::{
     affine::AffinePoint,
     mul_backend::MulBackend,
     projective::ProjectivePoint,
@@ -41,8 +33,8 @@ pub use wnaf::{self, WnafSize};
 
 use elliptic_curve::{Curve, CurveArithmetic, sec1};
 
-#[cfg(feature = "basepoint-table")]
-pub use crate::tables::BasepointTable;
+#[cfg(feature = "precomputed-tables")]
+pub use crate::primeorder::tables::BasepointTable;
 
 /// Parameters for elliptic curves of prime order which can be described by the short Weierstrass
 /// equation.
@@ -72,7 +64,7 @@ pub trait PrimeCurveParams:
 }
 
 /// Trait for specifying a constant-time basepoint table for a given curve.
-#[cfg(feature = "basepoint-table")]
+#[cfg(feature = "precomputed-tables")]
 pub trait PrimeCurveWithBasepointTable<const WINDOW_SIZE: usize>:
     PrimeCurve + CurveArithmetic
 {

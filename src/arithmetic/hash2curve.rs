@@ -1,4 +1,5 @@
 use super::FieldElement;
+use crate::primeorder::osswu::{AffineOsswuMap, OsswuMap, OsswuMapParams, Sgn0};
 use crate::{AffinePoint, FieldBytes, NistP384, ProjectivePoint, Scalar};
 use elliptic_curve::{
     array::Array,
@@ -8,7 +9,6 @@ use elliptic_curve::{
     subtle::Choice,
 };
 use hash2curve::MapToCurve;
-use primeorder::osswu::{AffineOsswuMap, OsswuMap, OsswuMapParams, Sgn0};
 
 #[cfg(feature = "group-digest")]
 impl hash2curve::GroupDigest for NistP384 {
@@ -93,6 +93,7 @@ impl Reduce<Array<u8, U72>> for Scalar {
 
 #[cfg(test)]
 mod tests {
+    use crate::primeorder::osswu::OsswuMap;
     use crate::{NistP384, Scalar, arithmetic::field::FieldElement};
     use elliptic_curve::{
         Curve,
@@ -106,7 +107,6 @@ mod tests {
     };
     use hash2curve::{self, ExpandMsgXmd, MapToCurve};
     use hex_literal::hex;
-    use primeorder::osswu::OsswuMap;
     use proptest::{num::u64::ANY, prelude::ProptestConfig, proptest};
     use sha2::Sha384;
 
