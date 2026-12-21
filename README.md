@@ -35,6 +35,38 @@ BMI2 and ADX at runtime when the CPU has them. Other targets use the `bigint` ba
 `--cfg p384_backend="bigint"` or `--cfg p384_backend="fiat"` selects one of the upstream backends
 instead, see the crate documentation.
 
+## Performance
+
+Median time per operation in µs, compared with the published `p384` 0.14.0 with its default
+features and backend:
+
+| Operation | `p384` 0.14.0 | `p384-nistz` | Speedup | `p384-nistz` without BMI2 and ADX |
+|---|---|---|---|---|
+| Point × scalar | 384 | 93.0 | 4.1× | 100 |
+| `mul_by_generator` | 95.7 | 16.4 | 5.8× | 18.5 |
+| Variable-time linear combination of 25 points | 1787 | 626 | 2.9× | 692 |
+| ECDSA sign | 110 | 33.3 | 3.3× | 33.6 |
+| ECDSA verify | 407 | 308 | 1.3× | 318 |
+| Hash to curve | 78.7 | 53.2 | 1.5× | 51.5 |
+| Point addition | 0.86 | 0.60 | 1.4× | 0.61 |
+| Point doubling | 0.82 | 0.51 | 1.6× | 0.57 |
+
+Field inversion, square root and scalar arithmetic are upstream's code, so conversion to affine
+coordinates, point decompression and scalar inversion take the same time in both crates. ECDSA
+verification computes its two-point linear combination with upstream's generic code, so it only
+gains from the faster field arithmetic.
+
+Measured with `benches/upstream.rs` on an Intel Core i7-1365U, pinned to one performance core
+with the powersave governor, with Rust 1.100.1. Both crates used `elliptic-curve` 0.14.3 and
+`crypto-bigint` 0.7.12. The numbers are the mean of two runs, which differed by up to about 12%.
+The last column forces the code for CPUs without BMI2 and ADX with `P384_ASM_FORCE_NOHW=1`, from a
+single run. To run the comparison:
+
+```sh
+taskset -c 2 cargo bench --bench upstream --features group-digest
+P384_ASM_FORCE_NOHW=1 taskset -c 2 cargo bench --bench upstream --features group-digest -- p384-nistz/
+```
+
 ## ⚠️ Security Warning
 
 The elliptic curve arithmetic contained in this crate has never been
