@@ -96,6 +96,75 @@ mod tests {
 
     primefield::test_primefield!(FieldElement, U384);
 
+    #[cfg(p384_asm)]
+    mod addition_chain {
+        use super::{FieldElement, U384};
+        use elliptic_curve::{Field, subtle::ConstantTimeEq};
+
+        /// 0, 1, small values, -1, -2 and pseudo-random elements.
+        fn elements() -> impl Iterator<Item = FieldElement> {
+            let small = (0..20u64).map(FieldElement::from_u64);
+            let negative = [-FieldElement::ONE, -FieldElement::from_u64(2)];
+            let pseudo_random = core::iter::successors(Some(FieldElement::from_u64(0x5eed)), |x| {
+                Some(x.square() + FieldElement::from_u64(0x9e37_79b9))
+            })
+            .take(100);
+            small.chain(negative).chain(pseudo_random)
+        }
+
+        #[test]
+        fn pow_p_minus_3_over_4_matches_the_generic_exponentiation() {
+            let exponent = U384::from_be_hex(
+                "3fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffbfffffffc0000000000000003fffffff",
+            );
+            for (i, x) in elements().enumerate() {
+                assert_eq!(
+                    x.pow_p_minus_3_over_4(),
+                    x.pow_vartime(&exponent),
+                    "element {i}"
+                );
+            }
+        }
+
+        /// Squares, which have roots, and squares times 19, the non-residue that generates the
+        /// multiplicative group, which don't.
+        #[test]
+        fn sqrt_with_addition_chain_matches_the_generic_sqrt() {
+            let generator = FieldElement::from_u64(19);
+            for (i, x) in elements().enumerate() {
+                for value in [x, x.square(), x.square() * generator] {
+                    let expected = Field::sqrt(&value);
+                    let result = value.sqrt_with_addition_chain();
+                    assert_eq!(
+                        bool::from(result.is_some()),
+                        bool::from(expected.is_some()),
+                        "element {i}"
+                    );
+                    let result = Option::<FieldElement>::from(result);
+                    let expected = Option::<FieldElement>::from(expected);
+                    if let (Some(result), Some(expected)) = (result, expected) {
+                        assert!(
+                            bool::from(result.ct_eq(&expected) | result.ct_eq(&-expected)),
+                            "element {i}"
+                        );
+                    }
+                }
+                assert!(
+                    bool::from(x.square().sqrt_with_addition_chain().is_some()),
+                    "element {i}"
+                );
+                assert!(
+                    bool::from(
+                        (x.square() * generator)
+                            .sqrt_with_addition_chain()
+                            .is_none()
+                    ) || bool::from(x.is_zero()),
+                    "element {i}"
+                );
+            }
+        }
+    }
+
     #[cfg(p384_backend = "fiat")]
     primefield::test_fiat_monty_field_arithmetic!(
         name: FieldElement,

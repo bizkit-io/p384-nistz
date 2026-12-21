@@ -60,6 +60,14 @@ pub trait OsswuMap: Field + Sgn0 {
     /// should be for isogeny where A≠0 and B≠0.
     const PARAMS: OsswuMapParams<Self>;
 
+    /// `self^c1`, step 4 of [`Self::sqrt_ratio_3mod4`].
+    ///
+    /// This is overridable to make it possible to plug in a faster exponentiation.
+    #[must_use]
+    fn pow_c1(&self) -> Self {
+        self.pow_vartime(Self::PARAMS.c1)
+    }
+
     /// Optimized sqrt_ratio for q = 3 mod 4.
     fn sqrt_ratio_3mod4(u: Self, v: Self) -> (Choice, Self) {
         // 1. tv1 = v^2
@@ -69,7 +77,7 @@ pub trait OsswuMap: Field + Sgn0 {
         // 3. tv1 = tv1 * tv2
         let tv1 = tv1 * tv2;
         // 4. y1 = tv1^c1
-        let y1 = tv1.pow_vartime(Self::PARAMS.c1);
+        let y1 = tv1.pow_c1();
         // 5. y1 = y1 * tv2
         let y1 = y1 * tv2;
         // 6. y2 = y1 * c2

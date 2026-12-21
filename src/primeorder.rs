@@ -2,7 +2,9 @@
 //!
 //! [`MulBackend`] has two more hooks than upstream, `mul` and `lincomb_vartime`, and
 //! [`ProjectivePoint`] has raw coordinate accessors, so that the nistz backend can replace
-//! the generic multiplication.
+//! the generic multiplication. [`PrimeCurveParams::field_sqrt`] and
+//! `osswu::OsswuMap::pow_c1` are hooks for faster square roots in point decompression and
+//! hash to curve.
 //!
 //! [`primeorder`]: https://crates.io/crates/primeorder
 
@@ -61,6 +63,14 @@ pub trait PrimeCurveParams:
 
     /// Generator point's affine coordinates: (x, y).
     const GENERATOR: (Self::FieldElement, Self::FieldElement);
+
+    /// Square root in the base field, which point decompression uses.
+    ///
+    /// This is overridable to make it possible to plug in curve-specific code.
+    #[inline]
+    fn field_sqrt(x: &Self::FieldElement) -> elliptic_curve::subtle::CtOption<Self::FieldElement> {
+        x.sqrt()
+    }
 }
 
 /// Trait for specifying a constant-time basepoint table for a given curve.

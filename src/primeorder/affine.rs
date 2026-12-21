@@ -183,7 +183,7 @@ where
     fn decompress(x_bytes: &FieldBytes<C>, y_is_odd: Choice) -> CtOption<Self> {
         C::FieldElement::from_repr(*x_bytes).and_then(|x| {
             let alpha = x * &x * &x + &(C::EQUATION_A * &x) + &C::EQUATION_B;
-            let beta = alpha.sqrt();
+            let beta = C::field_sqrt(&alpha);
 
             beta.map(|beta| {
                 let y = C::FieldElement::conditional_select(
