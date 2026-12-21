@@ -48,6 +48,8 @@ criterion = "0.7"
 ecdsa-core = { version = "0.17", package = "ecdsa", default-features = false, features = ["dev"] }
 hex-literal = "1"
 proptest = "1.11"
+# The published crate, for comparison in benches/upstream.rs.
+upstream = { package = "p384", version = "=0.14.0", default-features = false, features = ["ecdsa", "group-digest", "precomputed-tables", "std"] }
 
 [features]
 default = ["arithmetic", "ecdsa", "pem", "precomputed-tables", "std"]
@@ -85,6 +87,11 @@ required-features = ["arithmetic"]
 name = "scalar"
 harness = false
 required-features = ["arithmetic"]
+
+[[bench]]
+name = "upstream"
+harness = false
+required-features = ["alloc", "ecdsa", "group-digest"]
 
 # NOTE: these are the only lints we explicitly want to configure for p384
 [lints.rust.unexpected_cfgs]
